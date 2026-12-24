@@ -260,6 +260,27 @@ copy4:	or a
 	ldir
 	ret
 ; ---- name table changes: fast while blanking, then paced (stays ahead of the beam)
+; short header: flips<<6 | (count-1)<<4 | skip.  Jumps to ESC when skip = 15
+.macro SHORTHEAD ESC,?s1
+	ld c,(hl)
+	inc hl
+	ld a,c
+	and #0x0F
+	cp #0x0F
+	jr z,ESC
+	add a,a
+	add a,e
+	ld e,a
+	jr nc,s1
+	inc d
+s1:	ld a,c
+	rrca
+	rrca
+	rrca
+	rrca
+	and #3
+	inc a
+.endm
 .macro RUNHEAD ?h1,?h2
 	ld a,(hl)		; skip
 	inc hl
@@ -300,26 +321,28 @@ _video_commit::
 	ld (MAP),a
 	ld hl,(_cur_ptr)
 	ld de,#0x7800+192	; row 3
-v11:	RUNHEAD
-	jr z,v12
+v11:	SHORTHEAD v10
 	RUNADDR
 v13:	outi
 	out (0xBE),a
 	jp nz,v13
 	jp v11
+v10:	RUNHEAD
+	jr z,v12
+	RUNADDR
+	jp v13
 v12:	dec hl			; zero count: skip 0 = end, 1 = go paced, 255 = long skip
 	dec hl
 	ld a,(hl)
 	inc hl
 	inc hl
 	or a
-	jr z,v19
+	jp z,v19
 	inc a
-	jr z,v11
+	jp z,v11
 	dec de			; undo the marker's skip of one cell
 	dec de
-v14:	RUNHEAD
-	jr z,v15
+v14:	SHORTHEAD v17
 	RUNADDR
 v16:	outi
 	nop
@@ -330,13 +353,17 @@ v16:	outi
 	nop
 	jp nz,v16
 	jp v14
+v17:	RUNHEAD
+	jr z,v15
+	RUNADDR
+	jp v16
 v15:	dec hl
 	dec hl
 	ld a,(hl)
 	inc hl
 	inc hl
 	or a
-	jr nz,v14
+	jp nz,v14
 v19:	ld (_cur_ptr),hl
 	ei
 	ret

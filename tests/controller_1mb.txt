@@ -1,0 +1,54 @@
+symbols obj/game.noi
+echo controller only: start, drive, drift, pause, crash out of time, results, back to title
+run 90
+psglog /tmp/psg.log
+tap 1
+waituntil state == 6 100 w1
+run 30
+tap 1
+waituntil state == 2 400 w1
+hold 1
+run 330
+expect speed > 40000
+hold 1+left
+run 30
+expect carx < -300 s16
+hold 2+left
+run 8
+hold 1+left
+run 6
+print drift w1
+expect speed > 20000
+pause
+run 5
+hold none
+run 60
+expectvdp display 1
+print pos
+pause
+run 5
+print pos
+psgstop
+hold right
+waituntil state == 5 9000 w1
+expect finished == 0 w1
+expect timer == 0 w1
+run 120
+screenshot shots/v0.ppm
+hold none
+run 30
+tap 1
+run 10
+waituntil state == 8 200 w1
+run 60
+tap 1
+waituntil state == 1 200 w1
+run 30
+tap 1
+waituntil state == 6 100 w1
+run 30
+tap 1
+waituntil state == 2 500 w1
+expect timer >= 34 w1
+expectpace 0
+spmin

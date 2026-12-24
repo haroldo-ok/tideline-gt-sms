@@ -1,0 +1,88 @@
+symbols obj/game.noi
+run 60
+expect hi_saved == 0 w1
+tap 1
+waituntil state == 6 100 w1
+run 40
+expect track == 0 w1
+screenshot shots/m0.ppm
+psglog /tmp/m.log
+tap down
+run 60
+tap down
+run 60
+tap down
+run 60
+expect track == 3 w1
+screenshot shots/m1.ppm
+psgstop
+tap 2
+waituntil state == 1 100 w1
+run 30
+tap 2
+waituntil state == 8 100 w1
+run 60
+screenshot shots/m2.ppm
+tap 1
+waituntil state == 1 100 w1
+run 30
+tap 1
+waituntil state == 6 100 w1
+run 30
+expect track == 3 w1
+tap 1
+waituntil state == 2 500 w1
+poke demo 1 w1
+poke demo_route 5 w1
+waituntil finished == 1 12000 w1
+poke demo 0 w1
+waituntil state == 5 1500 w1
+print score
+run 200
+screenshot shots/m3.ppm
+tap 1
+waituntil state == 7 200 w1
+run 40
+tap up
+run 10
+tap 1
+run 10
+tap down
+run 10
+tap down
+run 10
+tap 1
+run 10
+hold up
+run 60
+hold none
+run 12
+screenshot shots/m4.ppm
+tap 1
+waituntil state == 8 100 w1
+run 60
+screenshot shots/m5.ppm
+expect hi_new == 0 w1
+tap 1
+waituntil state == 1 100 w1
+echo scores survive a console reset
+reset
+run 120
+expect hi_saved == 1 w1
+run 20
+tap 2
+waituntil state == 8 100 w1
+run 60
+screenshot shots/m6.ppm
+expect hi+3 > 5000
+tap 1
+run 30
+echo attract loop: title, table, demo
+waituntil state == 8 1200 w1
+waituntil state == 2 1200 w1
+expect demo == 1 w1
+run 200
+tap 1
+waituntil state == 1 200 w1
+expectpace 0
+spmin

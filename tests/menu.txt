@@ -34,7 +34,7 @@ tap 1
 waituntil state == 2 500 w1
 poke demo 1 w1
 poke demo_route 5 w1
-waituntil finished == 1 9000 w1
+waituntil finished == 1 12000 w1
 poke demo 0 w1
 waituntil state == 5 1500 w1
 print score
@@ -74,7 +74,7 @@ tap 2
 waituntil state == 8 100 w1
 run 60
 screenshot shots/m6.ppm
-expect hi+3 > 5000
+expect hi+3 > 6500
 tap 1
 run 30
 echo attract loop: title, table, demo

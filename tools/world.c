@@ -2,7 +2,25 @@
 // writes <p>.idx (frames*168*256 palette idx), <p>.tab (sidecar), prints layout
 #include "raster.h"
 #define STEP 2.2f
-#define PER 6           // dash / band period in steps
+#ifndef PER
+#define PER 6
+#endif
+#ifndef STRIDE
+#define STRIDE 1        // keep every Nth camera step (2 in the 1 MB build)
+#endif
+#ifdef LITE
+#define SNAP 8           // backdrop moves in whole tiles, so its tiles are reused
+#define GAPX 2           // half as many roadside objects
+#define FARB(j) ((j)==0)
+#else
+#define SNAP 2
+#define GAPX 1
+#define FARB(j) 1
+#endif
+#ifndef LENPCT
+#define LENPCT 100
+#endif
+//           // dash / band period in steps
 #define VIEW 130
 #define EXT (VIEW+20)
 #define BR 104          // branch length
@@ -14,13 +32,13 @@ typedef struct{int len;float k,g;int prof,objL,objR;}Sec; // k = curve per step*
 typedef struct{const char*name;int back,start,finish;float hw;Sec s[24];}Stage;
 // curvature units: radians/step*1000 (10 => R 220m)
 static Stage ST[7]={
-{"BREAKWATER BAY",0,1,0,5,{{70,0,0,0,O_PALM,O_LAMP},{50,5,0,0,O_PALM,O_LAMP},{60,5,3,0,O_PALM,O_BOAT},{40,0,-3,0,O_HUT,O_LAMP},{70,-8,0,0,O_PALM,O_LAMP},{50,0,0,1,O_HUT,O_PALM},{70,9,0,1,O_PALM,O_PALM},{50,0,4,0,O_ROCK,O_LIGHTH},{70,-6,-4,0,O_PALM,O_BOAT},{60,0,0,0,O_HUT,O_LAMP},{0}}},
-{"CEDAR HOLLOW",1,0,0,5,{{40,0,0,2,O_PINE,O_PINE},{70,-7,4,2,O_PINE,O_ROCK},{50,0,-4,2,O_PINE,O_PINE},{60,10,0,3,O_ROCK,O_PINE},{60,-10,0,3,O_PINE,O_PINE},{50,0,5,2,O_PINE,O_TOWER},{70,7,-5,2,O_PINE,O_PINE},{50,0,0,2,O_ROCK,O_PINE},{60,-6,0,3,O_PINE,O_PINE},{40,0,0,2,O_PINE,O_PINE},{0}}},
-{"MIRROR FLATS",2,0,0,5,{{60,0,0,4,O_TURB,O_NONE},{80,4,0,4,O_TURB,O_ROCK},{60,0,3,4,O_ROCK,O_TURB},{60,-9,-3,4,O_CACT,O_CACT},{60,0,0,4,O_TURB,O_TURB},{70,6,0,4,O_CACT,O_ROCK},{60,-4,4,4,O_ROCK,O_TURB},{60,0,-4,4,O_CACT,O_CACT},{60,8,0,4,O_TURB,O_CACT},{0}}},
-{"WHITEWASH STEPS",3,0,0,5,{{50,0,0,5,O_HOUSE,O_LAMP},{60,8,4,5,O_HOUSE,O_LAMP},{50,-8,0,5,O_HOUSE,O_HOUSE},{50,0,-4,6,O_HOUSE,O_HOUSE},{70,10,0,6,O_PALM,O_HOUSE},{50,0,4,5,O_HOUSE,O_LIGHTH},{70,-10,-4,5,O_HOUSE,O_LAMP},{50,0,0,6,O_HOUSE,O_HOUSE},{60,6,0,6,O_HOUSE,O_PALM},{0}}},
-{"EMBER MESA",4,0,0,5,{{50,0,0,7,O_CACT,O_ROCK},{60,-9,0,7,O_ROCK,O_CACT},{50,0,5,8,O_CACT,O_CACT},{70,9,-5,8,O_SPIRE,O_CACT},{50,0,0,7,O_CACT,O_SPIRE},{60,11,0,8,O_ROCK,O_ROCK},{60,-11,4,8,O_CACT,O_SPIRE},{50,0,-4,7,O_SPIRE,O_CACT},{60,5,0,7,O_CACT,O_ROCK},{0}}},
-{"AURORA PASS",5,0,1,5,{{50,0,0,9,O_PINE,O_PINE},{60,9,4,9,O_PINE,O_CRYST},{60,-9,0,9,O_CRYST,O_PINE},{50,0,-5,10,O_PINE,O_PINE},{60,12,0,10,O_PINE,O_CRYST},{60,-12,0,10,O_CRYST,O_PINE},{50,0,5,9,O_PINE,O_PINE},{60,7,-5,9,O_CRYST,O_CRYST},{60,-5,0,9,O_PINE,O_PINE},{50,0,0,9,O_CRYST,O_CRYST},{90,0,0,9,O_PINE,O_PINE},{0}}},
-{"LANTERN CAUSEWAY",6,0,1,5,{{50,0,0,11,O_LAMP,O_LAMP},{60,-8,0,11,O_LAMP,O_LAMP},{60,0,4,11,O_PYLON,O_PYLON},{60,8,-4,11,O_LAMP,O_LAMP},{50,0,0,12,O_TOWER,O_TOWER},{70,11,0,12,O_TOWER,O_LAMP},{70,-11,0,12,O_LAMP,O_TOWER},{50,0,4,11,O_PYLON,O_PYLON},{60,-6,-4,11,O_LAMP,O_LAMP},{50,0,0,12,O_TOWER,O_TOWER},{90,0,0,11,O_LAMP,O_LAMP},{0}}},
+{"BREAKWATER BAY",0,1,0,5,{{70,0,0,0,O_PALM,O_LAMP},{50,5,0,0,O_PALM,O_LAMP},{60,5,3,0,O_PALM,O_BOAT},{40,0,-3,0,O_HUT,O_LAMP},{70,-8,0,0,O_PALM,O_LAMP},{50,0,0,1,O_HUT,O_PALM},{70,9,0,1,O_PALM,O_PALM},{50,0,4,0,O_ROCK,O_LIGHTH},{70,-6,-4,0,O_PALM,O_BOAT},{50,0,5,1,O_PALM,O_HUT},{60,-10,-5,0,O_ROCK,O_PALM},{50,10,0,0,O_PALM,O_BOAT},{50,-4,3,1,O_HUT,O_LIGHTH},{60,0,0,0,O_HUT,O_LAMP},{0}}},
+{"CEDAR HOLLOW",1,0,0,5,{{40,0,0,2,O_PINE,O_PINE},{70,-7,4,2,O_PINE,O_ROCK},{50,0,-4,2,O_PINE,O_PINE},{60,10,0,3,O_ROCK,O_PINE},{60,-10,0,3,O_PINE,O_PINE},{50,0,5,2,O_PINE,O_TOWER},{70,7,-5,2,O_PINE,O_PINE},{50,0,0,2,O_ROCK,O_PINE},{60,-6,0,3,O_PINE,O_PINE},{50,11,3,3,O_PINE,O_ROCK},{50,-11,-3,3,O_PINE,O_PINE},{50,0,6,2,O_TOWER,O_PINE},{50,5,-6,2,O_PINE,O_PINE},{40,0,0,2,O_PINE,O_PINE},{0}}},
+{"MIRROR FLATS",2,0,0,5,{{60,0,0,4,O_TURB,O_NONE},{80,4,0,4,O_TURB,O_ROCK},{60,0,3,4,O_ROCK,O_TURB},{60,-9,-3,4,O_CACT,O_CACT},{60,0,0,4,O_TURB,O_TURB},{70,6,0,4,O_CACT,O_ROCK},{60,-4,4,4,O_ROCK,O_TURB},{60,0,-4,4,O_CACT,O_CACT},{50,-8,0,4,O_ROCK,O_TURB},{50,0,5,4,O_TURB,O_CACT},{50,10,-5,4,O_CACT,O_ROCK},{50,-5,0,4,O_TURB,O_TURB},{60,8,0,4,O_TURB,O_CACT},{0}}},
+{"WHITEWASH STEPS",3,0,0,5,{{50,0,0,5,O_HOUSE,O_LAMP},{60,8,4,5,O_HOUSE,O_LAMP},{50,-8,0,5,O_HOUSE,O_HOUSE},{50,0,-4,6,O_HOUSE,O_HOUSE},{70,10,0,6,O_PALM,O_HOUSE},{50,0,4,5,O_HOUSE,O_LIGHTH},{70,-10,-4,5,O_HOUSE,O_LAMP},{50,0,0,6,O_HOUSE,O_HOUSE},{50,0,6,6,O_HOUSE,O_PALM},{50,11,-6,5,O_HOUSE,O_LAMP},{50,-11,0,5,O_HOUSE,O_LIGHTH},{40,0,3,6,O_PALM,O_HOUSE},{60,6,0,6,O_HOUSE,O_PALM},{0}}},
+{"EMBER MESA",4,0,0,5,{{50,0,0,7,O_CACT,O_ROCK},{60,-9,0,7,O_ROCK,O_CACT},{50,0,5,8,O_CACT,O_CACT},{70,9,-5,8,O_SPIRE,O_CACT},{50,0,0,7,O_CACT,O_SPIRE},{60,11,0,8,O_ROCK,O_ROCK},{60,-11,4,8,O_CACT,O_SPIRE},{50,0,-4,7,O_SPIRE,O_CACT},{50,0,6,7,O_SPIRE,O_ROCK},{50,10,-6,8,O_CACT,O_CACT},{50,-7,0,7,O_ROCK,O_SPIRE},{40,0,4,8,O_CACT,O_ROCK},{60,5,0,7,O_CACT,O_ROCK},{0}}},
+{"AURORA PASS",5,0,1,5,{{50,0,0,9,O_PINE,O_PINE},{60,9,4,9,O_PINE,O_CRYST},{60,-9,0,9,O_CRYST,O_PINE},{50,0,-5,10,O_PINE,O_PINE},{60,12,0,10,O_PINE,O_CRYST},{60,-12,0,10,O_CRYST,O_PINE},{50,0,5,9,O_PINE,O_PINE},{60,7,-5,9,O_CRYST,O_CRYST},{60,-5,0,9,O_PINE,O_PINE},{50,0,0,9,O_CRYST,O_CRYST},{50,11,5,10,O_PINE,O_CRYST},{50,-6,-5,10,O_CRYST,O_PINE},{60,0,6,9,O_PINE,O_PINE},{60,-11,-6,9,O_PINE,O_CRYST},{90,0,0,9,O_PINE,O_PINE},{0}}},
+{"LANTERN CAUSEWAY",6,0,1,5,{{50,0,0,11,O_LAMP,O_LAMP},{60,-8,0,11,O_LAMP,O_LAMP},{60,0,4,11,O_PYLON,O_PYLON},{60,8,-4,11,O_LAMP,O_LAMP},{50,0,0,12,O_TOWER,O_TOWER},{70,11,0,12,O_TOWER,O_LAMP},{70,-11,0,12,O_LAMP,O_TOWER},{50,0,4,11,O_PYLON,O_PYLON},{60,-6,-4,11,O_LAMP,O_LAMP},{50,0,0,12,O_TOWER,O_TOWER},{50,9,5,11,O_PYLON,O_LAMP},{60,-10,-5,12,O_TOWER,O_LAMP},{50,0,6,11,O_LAMP,O_PYLON},{60,10,-6,12,O_LAMP,O_TOWER},{90,0,0,11,O_LAMP,O_LAMP},{0}}},
 };
 // side profile: points beyond the shoulder, (distance from shoulder, height), materials per strip (a/b alternate by band)
 typedef struct{float d,h;int a,b;}Pt;
@@ -46,7 +64,7 @@ static Node T[MAXN],B[2][400]; static int M,TN,fork; static Stage*S; static int 
 static V at(const Node*n,float u,float y){return v3(n->p.x+cosf(n->h)*u,n->p.y+y,n->p.z-sinf(n->h)*u);}
 static float ss(float t){if(t<0)t=0;if(t>1)t=1;return t*t*(3-2*t);}
 static void build(int th){TH=th;S=&ST[th];
-  int n=0;while(S->s[n].len)n++; M=0;for(int i=0;i<n;i++)M+=S->s[i].len; fork=!S->finish;
+  int n=0;while(S->s[n].len){S->s[n].len=S->s[n].len*LENPCT/200*2;n++;} M=0;for(int i=0;i<n;i++)M+=S->s[i].len; fork=!S->finish;
   // round everything to the scenery period
   V p={0,0,0};float h=0;int si=0,left=S->s[0].len;float k=0,g=0;Prof cur=PF[S->s[0].prof];
   TN=M+(fork?0:EXT);
@@ -143,17 +161,17 @@ static void ribbon(Node*N,int i,int gi){Node*a=&N[i],*b=&N[i+1];int band=((gi%PE
   for(int s=-1;s<=1;s+=2){strip(a,b,s*w,s*(w+.6f),0,0,s*x,s*(x+.6f),0,0,band?CURB:WH,1.003f);
     if(((gi%PER)+PER)%PER<2)strip(a,b,s*w/3-.13f,s*w/3+.13f,.0f,.0f,s*x/3-.13f,s*x/3+.13f,0,0,WH,1.004f);
     Pt*p=s<0?a->l:a->r,*q=s<0?b->l:b->r;float d0=0,h0=0,e0=0,g0=0;
-    for(int j=0;j<5;j++){strip(a,b,s*(w+.6f+d0),s*(w+.6f+p[j].d),h0,p[j].h,s*(x+.6f+e0),s*(x+.6f+q[j].d),g0,q[j].h,band?p[j].a:p[j].b,.999f);
+    for(int j=0;j<5;j++){strip(a,b,s*(w+.6f+d0),s*(w+.6f+p[j].d),h0,p[j].h,s*(x+.6f+e0),s*(x+.6f+q[j].d),g0,q[j].h,band||!FARB(j)?p[j].a:p[j].b,.999f);
       d0=p[j].d;h0=p[j].h;e0=q[j].d;g0=q[j].h;}}
 }
 static void scenery(Node*n,int gi,const Sec*s,float inner){ // inner: 0 none, else suppress that side
   int l=s->objL,r=s->objR;
   static const int gap[]={999,12,6,12,18,48,12,12,24,18,12,60,36,12,36,24,12};
   static const int off[]={0,0,3,6,9,20,3,9,6,9,0,30,15,3,18,12,0};
-  if(l&&inner!=-1&&((gi-off[l]+2400)%gap[l])==0)obj(l,n,-1,(gi/gap[l])%4);
+  if(l&&inner!=-1&&((gi-off[l]+2400)%(gap[l]*GAPX))==0)obj(l,n,-1,(gi/gap[l]/GAPX)%4);
   int o=off[r]+(l==r&&gap[r]>6&&r!=O_PYLON&&r!=O_LAMP?gap[r]/2:0);
-  if(r&&inner!=1&&((gi-o+2400)%gap[r])==0)obj(r,n,1,(gi/gap[r]+1)%4);
-  if(fabsf(n->k)>.0065f&&gi%PER==0&&n->lim>1e8)chev(n,n->k>0?-1:1,n->k>0?1:-1);
+  if(r&&inner!=1&&((gi-o+2400)%(gap[r]*GAPX))==0)obj(r,n,1,(gi/gap[r]/GAPX+1)%4);
+  if(fabsf(n->k)>.0065f&&gi%(PER*GAPX)==0&&n->lim>1e8)chev(n,n->k>0?-1:1,n->k>0?1:-1);
 }
 static unsigned hsh(unsigned x){x^=x>>15;x*=0x2c1b3c6d;x^=x>>12;x*=0x297a2d39;return x^(x>>15);}
 // far backdrop: polygons on a cylinder; yaw snapped
@@ -167,7 +185,7 @@ static void backdrop(float head,float hy){
   for(int y=0;y<24;y++)memset(fb+y*W,SK0,W);
   int hor=(int)(CY+hy);int gm=(TH==0||TH==3||TH==6)?WA:TH==1?LD:TH==5?G1:G0;
   if(TH==0||TH==3||TH==6){}
-  float P=512;float yaw=-fmodf(roundf(head*F/2)*2,P);
+  float P=512;float yaw=-fmodf(roundf(head*F/SNAP)*SNAP,P);
   for(int rep=-2;rep<=2;rep++){float o=yaw+rep*P+128;
    if(TH==0||TH==3||TH==5||TH==4){ // sun / moon as polygon fan
      float r=TH==5?9:15,cy=TH==3?16:TH==5?48:34;for(int i=0;i<12;i++){float a=.5236f*i,b=a+.5236f;if(CY-cy+hy>24+r)bpoly(60,cy,60+r*cosf(a),cy+r*sinf(a),60+r*cosf(b),cy+r*sinf(b),o,hy,TH==5?WH:TH==3?CURB:WH);}}
@@ -193,7 +211,7 @@ static void frame(int b,int t,FILE*tab){
   // look a little into the curve; pitch follows the slope of the next few metres
   float g=0,hd=0;for(int i=0;i<8;i++){Node*q=nodeOn(b,t+i);if(b<0&&t+i>M)q=&T[M];g+=q->g;hd+=q->h;}g/=8;hd/=8;
   V p=c.p;p.y+=CAMH;setcam(p,hd,atanf(g)*.75f);camP=atanf(g)*.75f;
-  float hy=roundf(F*tanf(camP)/2)*2;
+  float hy=roundf(F*tanf(camP)/SNAP)*SNAP;
   backdrop(hd,hy);
   int t0=t-1<0?0:t-1; int far=t+VIEW;
   for(int i=far;i>=t0;i--){
@@ -206,22 +224,22 @@ static void frame(int b,int t,FILE*tab){
   // central divider sign
   if(fork&&M+34>=t0&&M+34<far){Node n=T[M];n.p.x+=sinf(n.h)*STEP*34;n.p.z+=cosf(n.h)*STEP*34;n.hw=0;O=n.p;OC=cosf(n.h);OS=sinf(n.h);
     float d=2.6f;for(int i=0;i<2;i++){float o=i?1.3f:-1.3f;int s=i?1:-1;box(o-1.2f,o+1.2f,1,3.2f,0,.2f,A0,A0,A0);OB=1.02f;V q[3]={L(o-s*.7f,1.3f,-.05f),L(o-s*.7f,2.9f,-.05f),L(o+s*.8f,2.1f,-.05f)};poly(q,3,WH,WH,OB);OB=1;}(void)d;}
-  // sidecar: 14 depth samples: s16 centre x, u8 y (0 = hidden), u8 half width px
+  // sidecar, 32 bytes: 14 centre x ((px-128)/2), 14 y (0 = hidden), curve, grade, half width
   if(tab){unsigned char rec[64];memset(rec,0,64);float miny=300;
     static const float dep[14]={7,8.5,10,11.2,12.5,16,21,27.5,35,46,60,80,110,150};
     for(int i=0;i<14;i++){float f=dep[i]/STEP;int k=f;f-=k;Node*a=nodeOn(b,t+k),*q=nodeOn(b,t+k+1);if(b<0&&t+k>=M){a=&T[M];q=&T[M];}
       V w=v3(a->p.x+(q->p.x-a->p.x)*f,a->p.y+(q->p.y-a->p.y)*f,a->p.z+(q->p.z-a->p.z)*f);V v=toview(w);float x=CX+F*v.x/v.z,y=CY-F*v.y/v.z;int hidden=y>miny+1.5f;if(y<miny)miny=y;
       if(b<0&&t+k>=M&&i>4)hidden=1; if(b>=0&&t+k>=M+BR-9)hidden=1;
-      float hw=F*(5)/v.z; short sx=x<-300?-300:x>550?550:x;rec[i*4]=sx&255;rec[i*4+1]=(sx>>8)&255;rec[i*4+2]=hidden?0:(y>191?191:y);rec[i*4+3]=hw>255?255:hw;}
+      float sx=roundf((x-128)/2);rec[i]=(signed char)(sx<-127?-127:sx>127?127:sx);rec[14+i]=hidden?0:(y>191?191:y);}
     Node*car=nodeOn(b,t+4);if(b<0&&t+4>M)car=&T[M];
-    rec[56]=(signed char)roundf(car->k*4000);rec[57]=(signed char)roundf(car->g*1000);rec[58]=(unsigned char)roundf(car->hw*16);
-    fwrite(rec,1,64,tab);}
+    rec[28]=(signed char)roundf(car->k*4000);rec[29]=(signed char)roundf(car->g*1000);rec[30]=(unsigned char)roundf(car->hw*16);
+    fwrite(rec,1,32,tab);}
 }
 int main(int c,char**v){int th=atoi(v[1]);rinit(256,192);build(th);
   if(c>4){int b=atoi(v[3]),t=atoi(v[4]);frame(b,t,0);fwrite(fb,1,W*H,stdout);return 0;}
   if(c==3&&!strcmp(v[2],"info")){printf("%s %d %d\n",S->name,M,fork);return 0;}
   char n[256];sprintf(n,"%s.idx",v[2]);FILE*f=fopen(n,"wb");sprintf(n,"%s.tab",v[2]);FILE*t=fopen(n,"wb");
   int end=fork?M:M-20;
-  for(int i=0;i<end;i++){frame(-1,i,t);fwrite(fb+24*W,1,W*168,f);}
-  if(fork)for(int b=0;b<2;b++)for(int i=0;i<BR-9;i++){frame(b,M+i,t);fwrite(fb+24*W,1,W*168,f);}
-  printf("%d %d %d\n",end,fork?BR-9:0,fork);return 0;}
+  for(int i=0;i<end;i+=STRIDE){frame(-1,i,t);fwrite(fb+24*W,1,W*168,f);}
+  if(fork)for(int b=0;b<2;b++)for(int i=0;i<BR-9;i+=STRIDE){frame(b,M+i,t);fwrite(fb+24*W,1,W*168,f);}
+  printf("%d %d %d\n",(end+STRIDE-1)/STRIDE,fork?(BR-9+STRIDE-1)/STRIDE:0,fork);return 0;}

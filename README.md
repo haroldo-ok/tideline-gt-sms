@@ -23,6 +23,17 @@ Needs gcc, g++, python3 + numpy, SDCC 4.2+ and devkitSMS in `~/.devkitsms`.
 `sh data.sh` renders and encodes everything, then `sh build.sh` makes `TidelineGT.sms`.
 Tests: `smstest TidelineGT.sms tests/route0.txt` (run after a build).
 
+## Music
+`tools/music.py` holds the arrangements as chords, melody, bass and drum patterns. It compiles them to one
+stream per sound channel, with repeated bars stored once. The engine borrows the chord channel only when
+pulling away, changing gear, braking or off the road.
+
+## 1 MB version
+`LITE=1 sh data.sh && LITE=1 sh build.sh` makes `TidelineGT_1MB.sms`. The road picture moves in 4.4 m steps
+(about 15 fps) instead of 2.2 m, scenery is simpler, and courses are 68% as long with their own timer and
+starter scores. Run `data.sh` again without `LITE` before rebuilding the 4 MB version, as both share `gen/`.
+Its tests are `menu_1mb`, `controller_1mb`, `drift` and `route0` to `route7`.
+
 ## Not verified
 Real hardware, 50 Hz consoles, other emulators, and how the music sounds by ear.
-The ROM is 4 MB, so it needs an emulator or flash cartridge that supports that size.
+The main ROM is 4 MB, so it needs an emulator or flash cartridge that supports that size.

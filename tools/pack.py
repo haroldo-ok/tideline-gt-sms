@@ -1,5 +1,5 @@
 import sys,json,re,numpy as np
-sys.path.insert(0,'tools');from pal import P;from spal import S;from music import SONGS
+sys.path.insert(0,'tools');from pal import P;from spal import S;from music import SONGS,layout
 BK=16384;blob=bytearray();B0=2+len(open('gen/video.bin','rb').read())//BK
 hdr=[];
 def sms(c):return c[0]|c[1]<<2|c[2]<<4
@@ -74,7 +74,11 @@ for l in open('gen/combos.txt'):
     cb[s]+=o
 cp=[]
 for i in range(7):assert len(cb[i])<=2048;cp.append(put(f'COMBO{i}',bytes(cb[i]).ljust(2048,b'\0')))
-mus=[put(f'SONG{i}',s) for i,s in enumerate(SONGS)]
+mus=[]
+for i,s in enumerate(SONGS):   # streams hold absolute pointers, so place first, then lay out
+    n=len(layout(s,0x8000));assert n<=BK
+    if len(blob)%BK+n>BK:blob+=bytes(-len(blob)%BK)
+    a=0x8000+len(blob)%BK;mus.append(put(f'SONG{i}',layout(s,a)));assert mus[-1][1]==a
 # clips and sidecar tables
 L=[tuple(map(int,l.split())) for l in open('gen/clips.txt')];T2,T3,TR=L[0];clips=L[1:]
 ci=0;st=[];blob+=bytes(-len(blob)%BK)
@@ -83,7 +87,7 @@ for s in range(7):
     for q in range(3):
         if q and not k:e.append((0,0,0,0,0));continue
         n=m if q==0 else b;off=0 if q==0 else m+(q-1)*b;c=clips[ci];ci+=1;assert c[2]==n
-        tp=(B0+len(blob)//BK,0x8000+len(blob)%BK);blob+=tab[off*64:(off+n)*64];e.append((c[0],c[1],tp[0],tp[1],n))
+        tp=(B0+len(blob)//BK,0x8000+len(blob)%BK);blob+=tab[off*32:(off+n)*32];e.append((c[0],c[1],tp[0],tp[1],n))
     st.append(e)
 blob+=bytes(-len(blob)%BK)
 open('gen/data.bin','wb').write(open('gen/video.bin','rb').read()+blob)

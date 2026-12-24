@@ -49,6 +49,6 @@ waituntil state == 6 100 w1
 run 30
 tap 1
 waituntil state == 2 500 w1
-expect timer >= 44 w1
+expect timer >= 48 w1
 expectpace 0
 spmin

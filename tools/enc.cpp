@@ -47,12 +47,12 @@ static Rom romTile(const Pat&in){auto it=romMemo[curPal].find(in);if(it!=romMemo
     static const int perm[6][3]={{0,1,2},{0,2,1},{1,0,2},{1,2,0},{2,0,1},{2,1,0}};int best=99,bi=-1,bp=0,fp=-1;
     for(int m=0;m<6;m++){if(!okc(curPal,0x1000|cc[perm[m][0]]<<8|cc[perm[m][1]]<<4|cc[perm[m][2]]))continue;if(fp<0)fp=m;array<u64,2> b{};u64 is[3]={~(a[0]|a[1]),a[0],a[1]};u64 q1=is[perm[m][1]],q2=is[perm[m][2]]; // pool index k holds colour cc[perm[m][k]]
       for(size_t i=0;i<tri.size();i++){int h=__builtin_popcountll((tri[i][0]^q1)|(tri[i][1]^q2));if(h<best){best=h;bi=i;bp=m;if(!h)break;}}if(!best)break;}
-    if(best>HAMR){if(fp<0)fp=0;bi=tri.size();bp=fp;u64 is[3]={~(a[0]|a[1]),a[0],a[1]};tri.push_back({is[perm[fp][1]],is[perm[fp][2]]});}
+    if(best>(uni(p)?0:HAMR)){if(fp<0)fp=0;bi=tri.size();bp=fp;u64 is[3]={~(a[0]|a[1]),a[0],a[1]};tri.push_back({is[perm[fp][1]],is[perm[fp][2]]});}
     int c0=cc[perm[bp][0]],c1=cc[perm[bp][1]],c2=cc[perm[bp][2]];r.kind=1;r.id=bi;r.col=0x1000|c0<<8|c1<<4|c2;
     for(int i=0;i<64;i++)r.px.p[i]=(tri[bi][0]>>(63-i)&1)?c1:(tri[bi][1]>>(63-i)&1)?c2:c0;
   }else{array<u64,4> a{};for(int i=0;i<64;i++)for(int k=0;k<4;k++)a[k]|=(u64)((p.p[i]>>k)&1)<<(63-i);
     int best=99,bi=-1;for(size_t i=0;i<raw.size();i++){auto&q=raw[i];int h=__builtin_popcountll((q[0]^a[0])|(q[1]^a[1])|(q[2]^a[2])|(q[3]^a[3]));if(h<best){best=h;bi=i;if(!h)break;}}
-    if(best>HAMR){bi=raw.size();raw.push_back(a);}else pooledR++;
+    if(best>(uni(p)?0:HAMR)){bi=raw.size();raw.push_back(a);}else pooledR++;
     r.kind=2;r.id=bi;r.col=0;for(int i=0;i<64;i++){int v=0;for(int k=0;k<4;k++)v|=((raw[bi][k]>>(63-i))&1)<<k;r.px.p[i]=v;}}
   romMemo[curPal][in]=r;return r;}
 int MINOR=2; // dict id -> rom index by first upload
@@ -99,11 +99,14 @@ static Ptr emit(vector<Step>&v,int stage){Ptr p0{};bool f=true;
     for(int k=0;k<3;k++){int n=0;for(auto&u:up)n+=u.r.kind==k;r.push_back(n);for(auto&u:up)if(u.r.kind==k){r.push_back(u.first);if(k<2)r.push_back(combo(stage,u.r.col));int a=packaddr(u.r.id,8<<k);r.push_back(a&255);r.push_back(a>>8);}}
     sort(s.chg.begin(),s.chg.end());s.chg.erase(unique(s.chg.begin(),s.chg.end()),s.chg.end());
     size_t i=0;int cost=0,cur=0;auto fl=[&](int c){return s.cell[c]&3;};
+    // short run: flips<<6 | (count-1)<<4 | skip(0..14).  skip 15 escapes to the long form: skip, flips<<6|count
     while(i<s.chg.size()){size_t j=i;while(j+1<s.chg.size()&&s.chg[j+1]-s.chg[j]<=2&&s.chg[j+1]-s.chg[i]<32&&fl(s.chg[j+1])==fl(s.chg[i])&&(s.chg[j+1]-s.chg[j]==1||fl(s.chg[j]+1)==fl(s.chg[i])))j++;
-      int a=s.chg[i],b=s.chg[j],n=b-a+1;if(cost+n*37+175>10200){r.push_back(1);r.push_back(0);cost=-1000000;}cost+=n*37+175;runs++;
-      int sk=a-cur;while(sk>255){r.push_back(255);r.push_back(0);sk-=255;}
-      r.push_back(sk);r.push_back(n|fl(a)<<6);for(int c=a;c<=b;c++)r.push_back(s.cell[c]>>2);cur=b+1;i=j+1;}
-    r.push_back(0);r.push_back(0);
+      int a=s.chg[i],b=s.chg[j],n=b-a+1,sk=a-cur;bool sh=sk<15&&n<=8;int c1=sh?n*37+200*((n+3)/4):n*37+230;
+      if(cost+c1>10200){r.push_back(15);r.push_back(1);r.push_back(0);cost=-1000000;}cost+=c1;runs++;
+      if(sh){for(int c=a;c<=b;){int m=min(4,b-c+1);r.push_back(fl(a)<<6|(m-1)<<4|sk);sk=0;while(m--)r.push_back(s.cell[c++]>>2);}}
+      else{while(sk>255){r.push_back(15);r.push_back(255);r.push_back(0);sk-=255;}r.push_back(15);r.push_back(sk);r.push_back(n|fl(a)<<6);for(int c=a;c<=b;c++)r.push_back(s.cell[c]>>2);}
+      cur=b+1;i=j+1;}
+    r.push_back(15);r.push_back(0);r.push_back(0);
     int room=16384-bankdata.size()%16384;if((int)r.size()+1>room){padbank();}
     if(f){p0={(int)(DB0+bankdata.size()/16384),(int)(0x8000+bankdata.size()%16384)};f=false;}
     bankdata.insert(bankdata.end(),r.begin(),r.end());}
