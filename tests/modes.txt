@@ -1,0 +1,90 @@
+symbols obj/game.noi
+run 60
+tap 1
+waituntil state == 9 100 w1
+run 40
+expect mode == 0 w1
+expect level == 1 w1
+screenshot shots/n0.ppm
+tap down
+run 20
+tap right
+run 20
+expect mode == 1 w1
+expect level == 2 w1
+screenshot shots/n1.ppm
+tap down
+run 20
+tap left
+run 20
+expect course > 5 w1
+tap right
+run 20
+tap right
+run 20
+expect course == 1 w1
+screenshot shots/n2.ppm
+tap 1
+waituntil state == 11 100 w1
+run 60
+tap 1
+waituntil state == 6 100 w1
+run 30
+tap 1
+waituntil state == 2 500 w1
+expect gm == 2 w1
+expect stage == 1 w1
+run 300
+expect cars == 0 w1
+poke demo 1 w1
+run 600
+screenshot shots/n3.ppm
+waituntil clip != 0 5000 w1
+waituntil pos > 40 900
+poke demo 0 w1
+hold 1
+waituntil state == 10 900 w1
+hold none
+print total_t
+run 100
+screenshot shots/n4.ppm
+run 100
+tap 1
+echo back to the race menu with the course still chosen and its best time shown
+waituntil state == 9 200 w1
+run 60
+expect mode == 2 w1
+expect course == 1 w1
+expect ta+2 < 4000
+screenshot shots/n5.ppm
+echo records survive a reset
+reset
+run 120
+expect ta+2 < 4000
+expect hi_saved == 1 w1
+echo quit from pause
+tap 1
+waituntil state == 9 100 w1
+run 50
+tap down
+run 20
+tap 1
+waituntil state == 11 100 w1
+run 60
+tap 1
+waituntil state == 6 100 w1
+run 30
+tap 1
+waituntil state == 2 500 w1
+hold 1
+run 200
+pause
+run 20
+screenshot shots/n6.ppm
+hold none
+run 5
+tap 2
+waituntil state == 1 200 w1
+expectpace 0
+spmin
+expectborder 0

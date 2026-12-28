@@ -113,7 +113,74 @@ def build(step,secs,loop):
         ch=chord(c);fr=[lead_bar(l,step,st),bass_bar(ch,b,step,d),harm_bar(ch,h,step),drum_bar(d,step,cr)]
         for i in range(4):
             assert len(fr[i])==16*step;e=enc(fr[i],i);order[i].append(pool[i].setdefault(e,len(pool[i])))
-    return dict(pool=[list(p) for p in pool],order=order,loop=loop,frames=len(bars)*16*step,bars=len(bars))
+    return dict(pool=[list(p) for p in pool],order=order,loop=loop,frames=len(bars)*16*step,bars=len(bars),src=bars,step=step)
+# ---------------- YM2413 version of the same scores.  Stream bytes: reg|80,data = chip write, 01-7F wait, 00 end of bar.
+# Voices: 0 lead (two detuned channels), 1 bass, 2 three-note chords, 3 rhythm.
+def fnum(n):
+    f=440*2**((n-57)/12)
+    for b in range(8):
+        k=round(f*2**(19-b)/49716)
+        if k<512:return k,b
+def key(ch,n,on,det=0):
+    k,b=fnum(n);k=min(511,k+det);return [(0x10+ch,k&255),(0x20+ch,(0x10 if on else 0)|b<<1|k>>8)]
+def fmenc(ev,frames):
+    """ev: {frame: [(reg,val)]}"""
+    b=bytearray();t=0
+    for f in sorted(ev):
+        w=f-t
+        while w:n=min(w,127);b.append(n);w-=n
+        t=f
+        for r,v in ev[f]:b+=bytes((0x80|r,v))
+    w=frames-t
+    while w:n=min(w,127);b.append(n);w-=n
+    b.append(0);return bytes(b)
+def fm_lead(txt,step,p):
+    ev={};t=0;ev[0]=[(0x30,p[0]<<4|p[1]),(0x31,p[2]<<4|p[3])];frames=16*step
+    for w in txt.split():
+        n,l=w.split(':');l=int(l)*step
+        if n!='-':
+            k=note(n);ev.setdefault(t,[]).extend(key(0,k,0)[1:]+key(1,k,0)[1:]+key(0,k,1)+key(1,k,1,1));off=t+max(2,l-max(2,l//8))
+            ev.setdefault(off,[]).extend(key(0,k,0)[1:]+key(1,k,0)[1:])
+        t+=l
+    return fmenc(ev,frames)
+def fm_bass(ch,pat,step,p):
+    r=up(ch[0],21);ev={0:[(0x32,p[0]<<4|p[1])]};last=None      # a full octave or more below what the PSG can reach
+    for i,c in enumerate(pat):
+        if c=='-':continue
+        if last is not None:ev.setdefault(i*step,[]).extend(key(2,last,0)[1:])
+        if c=='.':last=None;continue
+        last={'x':r,'o':r+12,'5':r+7}[c];ev.setdefault(i*step,[]).extend(key(2,last,1))
+    if last is not None:ev.setdefault(16*step-1,[]).extend(key(2,last,0)[1:])
+    return fmenc(ev,16*step)
+def fm_chord(ch,style,step,p):
+    ns=sorted(up(k,45) for k in ch[1]);ns=(ns[1:] if len(ns)>3 else ns)
+    pat={'stab':{2:2,6:2,10:2,14:2},'push':{0:3,3:3,6:2,8:3,11:3,14:2},'arp':None,'pad':{0:16}}[style]
+    ev={0:[(0x33+i,p[0]<<4|p[1]) for i in range(3)]}
+    if pat is None:
+        for i in range(16):
+            c=[0,1,2,1][i%4];ev.setdefault(i*step,[]).extend(key(3+c,ns[c]+(12 if i%8==6 else 0),0)[1:]+key(3+c,ns[c]+(12 if i%8==6 else 0),1))
+        ev.setdefault(16*step-1,[]).extend(key(3,ns[0],0)[1:]+key(4,ns[1],0)[1:]+key(5,ns[2],0)[1:])
+    else:
+        for i,l in pat.items():
+            for c in range(3):
+                ev.setdefault(i*step,[]).extend(key(3+c,ns[c],1));ev.setdefault((i+l)*step-2,[]).extend(key(3+c,ns[c],0)[1:])
+    return fmenc(ev,16*step)
+def fm_drum(pat,step,crash):
+    B={'k':0x10,'s':0x08,'h':0x01,'H':0x01,'g':0x08};ev={0:[(0x36,1),(0x37,0x42),(0x38,0x32)]}
+    for i,c in enumerate(pat):
+        b=B.get(c,0)|(2 if crash and i==0 else 0)
+        if b:
+            e=ev.setdefault(i*step,[])
+            if c=='g':e.append((0x37,0x47))
+            elif c=='s':e.append((0x37,0x42))
+            e.extend([(0x0E,0x20),(0x0E,0x20|b)])
+    return fmenc(ev,16*step)
+def build_fm(s,lead,bass,chd):
+    pool=[{} for _ in range(4)];order=[[] for _ in range(4)];step=s['step']
+    for c,l,h,b,d,st,cr in s['src']:
+        ch=chord(c);e=[fm_lead(l,step,lead),fm_bass(ch,b,step,bass),fm_chord(ch,h,step,chd),fm_drum(d,step,cr)]
+        for i in range(4):order[i].append(pool[i].setdefault(e[i],len(pool[i])))
+    return dict(pool=[list(p) for p in pool],order=order,loop=s['loop'],frames=s['frames'],bars=s['bars'])
 def layout(s,base):
     """header: 4 x (order pointer, loop pointer); order lists end with 0000 (loop) or FFFF (stop)"""
     pos=base+16;blob=bytearray();ptr=[]
@@ -156,5 +223,7 @@ T0='B5:6 A5:2 G5:4 D5:4|G5:6 E5:2 B5:8|C6:6 B5:2 G5:4 E5:4|A5:8 F#5:4 -:4|B5:6 D
 ST=build(8,[section('title 1','G Em C D G Em C D',None,'pad','long','none',None,crash=False)[:4],section('title 2','G Em C D G Em C D',T0,'pad','long','break',None,'soft'),section('title 3','G Em C D G Em C D',T0,'arp','easy','easy',style='soft')],4)
 SF=build(7,[section('finish','G C D G','G5:2 B5:2 D6:4 B5:2 D6:6|E6:4 C6:4 G5:4 C6:4|D6:4 A5:2 D6:2 F#5:4 A5:4|G5:16','push','eight','four','fill')],None)
 SONGS=[ST,S1,S2,SF,S3,S4]
+# (patch,attenuation) pairs. patches: 3 piano 4 flute 7 trumpet 8 organ 10 synth 12 vibes 13 synth bass 14 acoustic bass 15 guitar
+FMSONGS=[build_fm(ST,(4,1,12,5),(14,1),(1,6)),build_fm(S1,(7,1,10,4),(13,0),(3,3)),build_fm(S2,(12,0,6,4),(13,0),(8,6)),build_fm(SF,(7,0,10,3),(13,0),(3,3)),build_fm(S3,(4,0,12,3),(14,0),(3,3)),build_fm(S4,(15,1,10,4),(13,0),(10,6))]
 if __name__=='__main__':
     for n,s in zip(('title','salt','lanterns','finish','harbor','redline'),SONGS):print(n,s['bars'],'bars %.0f s'%(s['frames']/59.92),len(layout(s,0x8000)),'bytes')

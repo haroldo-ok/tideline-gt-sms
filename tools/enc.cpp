@@ -21,14 +21,14 @@ static int dist(const Pat&a,const Pat&b,int lim){int s=0;for(int y=0;y<8;y++){fo
 struct Slot{int id=-1;Pat v[4];};
 struct State{vector<Slot> s;vector<int> cell;vector<int> ref;vector<int> age;};
 typedef unsigned long long u64; int HAM=2,HAMR=2;
-vector<u64> two; vector<array<u64,2>> tri; vector<int> combos[8]; int MINOR3=4;
-int RAWT=60;long cuse[8][0x2000];bool fixedC=false;
+vector<u64> two; vector<array<u64,2>> tri; vector<int> combos[10]; int MINOR3=4;
+int RAWT=60;long cuse[10][0x2000];bool fixedC=false;
 static bool okc(int s,int key){return !fixedC||find(combos[s].begin(),combos[s].end(),key)!=combos[s].end();}
 static int combo(int s,int key){cuse[s][key]++;for(size_t i=0;i<combos[s].size();i++)if(combos[s][i]==key)return i;combos[s].push_back(key);return combos[s].size()-1;}
  vector<array<u64,4>> raw; long pooled2=0,pooledR=0; 
 // pool entry: kind 0 = two colour, 1 = raw. px receives exactly what the console will show (canonical orientation)
 struct Rom{int kind,id,col;Pat px;};
-unordered_map<Pat,Rom,HH> romMemo[8]; int curPal=0;
+unordered_map<Pat,Rom,HH> romMemo[10]; int curPal=0;
 static Rom romTile(const Pat&in){auto it=romMemo[curPal].find(in);if(it!=romMemo[curPal].end())return it->second;
   Pat p=in;int cnt[16]={0};
   if(fixedC){ // remap to the closest allowed colour set when the exact one is not in this stage's table
@@ -113,8 +113,8 @@ static Ptr emit(vector<Step>&v,int stage){Ptr p0{};bool f=true;
   // a trailing pad marker is harmless: the cursor is reloaded at every clip start
   return p0;}
 int main(int c,char**v){for(int i=1;i<c;i++){int x;if(sscanf(v[i],"nsl=%d",&x)==1)NSL=x;if(sscanf(v[i],"capt=%d",&x)==1)CAPT=x;if(sscanf(v[i],"capc=%d",&x)==1)CAPC=x;if(sscanf(v[i],"th0=%d",&x)==1)TH0=x;if(sscanf(v[i],"ham=%d",&x)==1)HAM=x;if(sscanf(v[i],"hamr=%d",&x)==1)HAMR=x;if(sscanf(v[i],"minor=%d",&x)==1)MINOR=x;if(sscanf(v[i],"minor3=%d",&x)==1)MINOR3=x;if(sscanf(v[i],"rawt=%d",&x)==1)RAWT=x;if(sscanf(v[i],"th1=%d",&x)==1)TH1=x;}
-  if(getenv("FIXC")){fixedC=true;FILE*f=fopen("gen/combos1.txt","r");int a,b;while(fscanf(f,"%d %d",&a,&b)==2)if(combos[a].size()<256)combos[a].push_back(b);fclose(f);}const char*only=getenv("STAGES");string stages=only?only:"0123456";bool dump=getenv("DUMP");
-  FILE*pf=fopen("gen/pal.bin","rb");u8 pal[7][48];fread(pal,1,sizeof pal,pf);fclose(pf);
+  if(getenv("FIXC")){fixedC=true;FILE*f=fopen("gen/combos1.txt","r");int a,b;while(fscanf(f,"%d %d",&a,&b)==2)if(combos[a].size()<256)combos[a].push_back(b);fclose(f);}const char*only=getenv("STAGES");string stages=only?only:"0123456789";bool dump=getenv("DUMP");
+  FILE*pf=fopen("gen/pal.bin","rb");u8 pal[10][48];fread(pal,1,sizeof pal,pf);fclose(pf);
   vector<vector<Step>> clips;vector<int> cstage;vector<array<int,2>> dummy;
   for(char ch:stages){int s=ch-'0';char fn[64];sprintf(fn,"gen/s%d.txt",s);FILE*f=fopen(fn,"r");int m,b,k;fscanf(f,"%d %d %d",&m,&b,&k);fclose(f);
     for(int i=0;i<16;i++)for(int j=0;j<16;j++){int dr=pal[s][i*3]-pal[s][j*3],dg=pal[s][i*3+1]-pal[s][j*3+1],db=pal[s][i*3+2]-pal[s][j*3+2];D[i][j]=2*dr*dr+4*dg*dg+db*db+(i!=j);if(D[i][j]>14)D[i][j]=14;if(i!=j&&D[i][j]<6)D[i][j]=6;}
@@ -122,9 +122,10 @@ int main(int c,char**v){for(int i=1;i<c;i++){int x;if(sscanf(v[i],"nsl=%d",&x)==
     for(int t=0;t<tot;t++){fread(im.data(),1,NC*64,f);fr[t].resize(NC);for(int i=0;i<NC;i++)for(int y=0;y<8;y++)memcpy(fr[t][i].p+y*8,&im[(i/32*8+y)*256+(i%32)*8],8);}fclose(f);
     State st;st.s.resize(NSL);st.cell.assign(NC,-1);st.ref.assign(NSL,0);st.age.assign(NC,0);
     vector<vector<u8>> dec;auto part=[&](int a,int n){return vector<vector<Pat>>(fr.begin()+a,fr.begin()+a+n);};
-    size_t r0=two.size(),r1=tri.size();curPal=s;long u0=sumUp,n0=nst;double e0=totErr;long p0=totPx;
+    size_t r0=two.size(),r1=tri.size();curPal=s;int sT=CAPT,sC=CAPC;if(s>=8)CAPT=56,CAPC=260; /* ending scenes play at 15 fps */long u0=sumUp,n0=nst;double e0=totErr;long p0=totPx;
     clips.emplace_back();cstage.push_back(s);encode(part(0,m),st,clips.back(),true,dump?&dec:0);
     if(k)for(int q=0;q<2;q++){State s2=st;clips.emplace_back();cstage.push_back(s);encode(part(m+q*b,b),s2,clips.back(),false,dump?&dec:0);}
+    CAPT=sT;CAPC=sC;
     if(dump){sprintf(fn,"gen/d%d.idx",s);f=fopen(fn,"wb");for(auto&d:dec)fwrite(d.data(),1,d.size(),f);fclose(f);}
     printf("stage %d: %d steps, new 2c %zu, 3c %zu, avg up %.1f, px err %.2f%%\n",s,tot,two.size()-r0,tri.size()-r1,(sumUp-u0)/(double)(nst-n0),100*(totErr-e0)/(totPx-p0));fflush(stdout);}
   // layout: bank2 = tiles.. then streams
@@ -135,6 +136,6 @@ int main(int c,char**v){for(int i=1;i<c;i++){int x;if(sscanf(v[i],"nsl=%d",&x)==
   for(auto&a:tri)for(int y=0;y<8;y++)for(int p=0;p<2;p++)fputc((a[p]>>(56-8*y))&255,o);while(ftell(o)%16384)fputc(0,o);
   for(auto&a:raw)for(int y=0;y<8;y++)for(int p=0;p<4;p++)fputc((a[p]>>(56-8*y))&255,o);
   while(ftell(o)%16384)fputc(0,o);fwrite(bankdata.data(),1,bankdata.size(),o);fclose(o);
-  o=fopen("gen/combos.txt","w");printf("runs/step %.1f combos",runs/(double)nst);for(int i=0;i<7;i++){printf(" %zu",combos[i].size());{vector<int> l=combos[i];if(!fixedC)stable_sort(l.begin(),l.end(),[&](int a,int b){return cuse[i][a]>cuse[i][b];});for(int k:l)fprintf(o,"%d %d\n",i,k);}}if(ovf)printf(" POOL OVERFLOW");puts("");fclose(o);
+  o=fopen("gen/combos.txt","w");printf("runs/step %.1f combos",runs/(double)nst);for(int i=0;i<10;i++){printf(" %zu",combos[i].size());{vector<int> l=combos[i];if(!fixedC)stable_sort(l.begin(),l.end(),[&](int a,int b){return cuse[i][a]>cuse[i][b];});for(int k:l)fprintf(o,"%d %d\n",i,k);}}if(ovf)printf(" POOL OVERFLOW");puts("");fclose(o);
   o=fopen("gen/clips.txt","w");fprintf(o,"%d %d %d\n",T2,T3,TR);for(size_t i=0;i<ps.size();i++)fprintf(o,"%d %d %zu\n",ps[i].bank,ps[i].addr,clips[i].size());fclose(o);
 }

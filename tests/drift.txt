@@ -1,6 +1,12 @@
 symbols obj/game.noi
 run 90
 tap 1
+waituntil state == 9 100 w1
+run 50
+tap 1
+waituntil state == 11 100 w1
+run 60
+tap 1
 waituntil state == 6 100 w1
 run 30
 tap 1
@@ -20,3 +26,4 @@ hold 1
 run 12
 expect drift == 0 w1
 expectpace 0
+expectborder 0

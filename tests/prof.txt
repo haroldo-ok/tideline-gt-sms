@@ -8,3 +8,4 @@ run 300
 cgstop
 cgdump /tmp/cg.out
 print loops
+expectborder 0

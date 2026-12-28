@@ -1,0 +1,52 @@
+symbols obj/game.noi
+echo car menu, chains, route map, both kinds of traffic, ending scene
+run 60
+tap 1
+waituntil state == 9 100 w1
+run 50
+tap 1
+waituntil state == 11 100 w1
+run 60
+screenshot shots/q0.ppm
+tap right
+run 60
+expect car == 1 w1
+screenshot shots/q1.ppm
+tap 1
+waituntil state == 6 100 w1
+run 30
+tap 1
+waituntil state == 2 500 w1
+poke demo 1 w1
+poke demo_route 2 w1
+run 900
+screenshot shots/q2.ppm
+waituntil state == 13 5000 w1
+run 110
+screenshot shots/q3.ppm
+waituntil state == 2 300 w1
+run 500
+screenshot shots/q4.ppm
+waituntil state == 13 5000 w1
+waituntil state == 2 300 w1
+run 600
+screenshot shots/q5.ppm
+waituntil state == 13 5000 w1
+run 130
+screenshot shots/q6.ppm
+waituntil finished == 1 5000 w1
+run 5
+poke demo 0 w1
+waituntil state == 12 900 w1
+run 130
+screenshot shots/q7.ppm
+run 200
+screenshot shots/q8.ppm
+waituntil state == 5 600 w1
+run 100
+print best_combo w1
+print score
+screenshot shots/q9.ppm
+expectpace 0
+spmin
+expectborder 0

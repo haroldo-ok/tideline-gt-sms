@@ -1,0 +1,49 @@
+symbols obj/game.noi
+run 90
+poke mode 1 w1
+poke level 2 w1
+tap 1
+waituntil state == 9 100 w1
+run 50
+tap 1
+waituntil state == 11 100 w1
+run 60
+tap 1
+waituntil state == 6 100 w1
+run 30
+tap 1
+waituntil state == 2 500 w1
+expect gm == 1 w1
+expect gl == 2 w1
+poke demo 1 w1
+poke demo_route 7 w1
+run 500
+screenshot shots/d0.ppm
+run 700
+screenshot shots/d1.ppm
+waituntil finished == 1 12000 w1
+run 40
+screenshot shots/d2.ppm
+print rwin w1
+print fgap s16
+poke demo 0 w1
+waituntil state == 5 1500 w1
+run 100
+screenshot shots/d3.ppm
+run 100
+tap 1
+waituntil state == 7 200 w1
+run 40
+tap 1
+run 12
+tap 1
+run 12
+tap 1
+waituntil state == 8 100 w1
+run 60
+screenshot shots/d4.ppm
+tap 1
+waituntil state == 1 200 w1
+expectpace 0
+spmin
+expectborder 0

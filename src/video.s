@@ -11,45 +11,55 @@ c3:	.ds 1
 cr:	.ds 1
 	.area _CODE
 ; ---- expanders, copied to RAM because the colour logic is patched in
-.macro PLANES
-	ld a,e
-	nop
-	out (0xBE),a
-	nop
-	nop
-	ld a,e
-	nop
-	out (0xBE),a
-	nop
-	nop
-	ld a,e
-	nop
-	out (0xBE),a
-	nop
-	nop
-	ld a,e
-	nop
-	out (0xBE),a
-.endm
 st2:	ld e,#0
 	.db 0xDD,0x2E,8		; ld ixl,8
 l2row:	ld b,(hl)
-	inc hl
-st2p:	PLANES
-	.db 0xDD,0x2D		; dec ixl
+st2p:
+	ld a,e
+	nop
+	out (0xBE),a
+	inc l
+	nop
+	ld a,e
+	nop
+	out (0xBE),a
+	nop
+	nop
+	ld a,e
+	nop
+	out (0xBE),a
+	.db 0xDD,0x2D		; dec ixl (nothing below touches Z)
+	ld a,e
+	nop
+	out (0xBE),a
 	jr nz,l2row
 	ret
 st3:	ld e,#0
 	.db 0xDD,0x2E,8
 l3row:	ld b,(hl)
-	inc hl
+	inc l
 	ld c,(hl)
-	inc hl
 	ld a,b
 	or c
 	ld d,a
-st3p:	PLANES
-	.db 0xDD,0x2D
+st3p:
+	ld a,e
+	nop
+	out (0xBE),a
+	inc l
+	nop
+	ld a,e
+	nop
+	out (0xBE),a
+	nop
+	nop
+	ld a,e
+	nop
+	out (0xBE),a
+	.db 0xDD,0x2D		; dec ixl (nothing below touches Z)
+	ld a,e
+	nop
+	out (0xBE),a
 	jr nz,l3row
 	ret
 stend:
@@ -121,27 +131,26 @@ _video_init::
 	add hl,hl
 	ld de,#_combo_tab
 	add hl,de
-	ld de,#_ram_code+P
-	ldi
-	ldi
-	inc de
-	inc de
-	inc de
-	inc de
-	ldi
-	ldi
-	inc de
-	inc de
-	inc de
-	inc de
-	ldi
-	ldi
-	inc de
-	inc de
-	inc de
-	inc de
-	ldi
-	ldi
+	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	inc hl
+	ld (_ram_code+P+0),de
+	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	inc hl
+	ld (_ram_code+P+6),de
+	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	inc hl
+	ld (_ram_code+P+12),de
+	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	inc hl
+	ld (_ram_code+P+18),de
 pl:	pop hl
 .endm
 ; ---- read the next step record, upload its tiles, leave cur_ptr at the cell list

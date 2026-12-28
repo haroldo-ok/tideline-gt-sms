@@ -42,7 +42,8 @@ static void tri2(const float*a,const float*b,const float*c,int m0,int m1,float b
   }}
 #define NEARZ 0.6f
 // m0/m1 checker dither pair
-static void poly(const V*w,int n,int m0,int m1,float bias){
+static const int*RM=0; // optional material remap
+static void poly(const V*w,int n,int m0,int m1,float bias){if(RM){m0=RM[m0];m1=RM[m1];}
   V t[12],o[16];int k=0; for(int i=0;i<n;i++)t[i]=toview(w[i]);
   for(int i=0;i<n;i++){V a=t[i],b=t[(i+1)%n];int ia=a.z>NEARZ,ib=b.z>NEARZ;
     if(ia)o[k++]=a; if(ia!=ib){float s=(NEARZ-a.z)/(b.z-a.z);o[k++]=v3(a.x+s*(b.x-a.x),a.y+s*(b.y-a.y),NEARZ);}}

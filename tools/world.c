@@ -1,6 +1,7 @@
 // Tideline GT course renderer. usage: world <stage> <outprefix> [first count]
 // writes <p>.idx (frames*168*256 palette idx), <p>.tab (sidecar), prints layout
 #include "raster.h"
+#define HORIZ 112       // horizon line; lower on screen = the car sits lower too
 #define STEP 2.2f
 #ifndef PER
 #define PER 6
@@ -31,7 +32,7 @@ enum{O_NONE,O_PALM,O_PINE,O_HOUSE,O_HUT,O_TURB,O_CACT,O_ROCK,O_LAMP,O_TOWER,O_CH
 typedef struct{int len;float k,g;int prof,objL,objR;}Sec; // k = curve per step*1000, g = grade %
 typedef struct{const char*name;int back,start,finish;float hw;Sec s[24];}Stage;
 // curvature units: radians/step*1000 (10 => R 220m)
-static Stage ST[7]={
+static Stage ST[8]={
 {"BREAKWATER BAY",0,1,0,5,{{70,0,0,0,O_PALM,O_LAMP},{50,5,0,0,O_PALM,O_LAMP},{60,5,3,0,O_PALM,O_BOAT},{40,0,-3,0,O_HUT,O_LAMP},{70,-8,0,0,O_PALM,O_LAMP},{50,0,0,1,O_HUT,O_PALM},{70,9,0,1,O_PALM,O_PALM},{50,0,4,0,O_ROCK,O_LIGHTH},{70,-6,-4,0,O_PALM,O_BOAT},{50,0,5,1,O_PALM,O_HUT},{60,-10,-5,0,O_ROCK,O_PALM},{50,10,0,0,O_PALM,O_BOAT},{50,-4,3,1,O_HUT,O_LIGHTH},{60,0,0,0,O_HUT,O_LAMP},{0}}},
 {"CEDAR HOLLOW",1,0,0,5,{{40,0,0,2,O_PINE,O_PINE},{70,-7,4,2,O_PINE,O_ROCK},{50,0,-4,2,O_PINE,O_PINE},{60,10,0,3,O_ROCK,O_PINE},{60,-10,0,3,O_PINE,O_PINE},{50,0,5,2,O_PINE,O_TOWER},{70,7,-5,2,O_PINE,O_PINE},{50,0,0,2,O_ROCK,O_PINE},{60,-6,0,3,O_PINE,O_PINE},{50,11,3,3,O_PINE,O_ROCK},{50,-11,-3,3,O_PINE,O_PINE},{50,0,6,2,O_TOWER,O_PINE},{50,5,-6,2,O_PINE,O_PINE},{40,0,0,2,O_PINE,O_PINE},{0}}},
 {"MIRROR FLATS",2,0,0,5,{{60,0,0,4,O_TURB,O_NONE},{80,4,0,4,O_TURB,O_ROCK},{60,0,3,4,O_ROCK,O_TURB},{60,-9,-3,4,O_CACT,O_CACT},{60,0,0,4,O_TURB,O_TURB},{70,6,0,4,O_CACT,O_ROCK},{60,-4,4,4,O_ROCK,O_TURB},{60,0,-4,4,O_CACT,O_CACT},{50,-8,0,4,O_ROCK,O_TURB},{50,0,5,4,O_TURB,O_CACT},{50,10,-5,4,O_CACT,O_ROCK},{50,-5,0,4,O_TURB,O_TURB},{60,8,0,4,O_TURB,O_CACT},{0}}},
@@ -39,11 +40,12 @@ static Stage ST[7]={
 {"EMBER MESA",4,0,0,5,{{50,0,0,7,O_CACT,O_ROCK},{60,-9,0,7,O_ROCK,O_CACT},{50,0,5,8,O_CACT,O_CACT},{70,9,-5,8,O_SPIRE,O_CACT},{50,0,0,7,O_CACT,O_SPIRE},{60,11,0,8,O_ROCK,O_ROCK},{60,-11,4,8,O_CACT,O_SPIRE},{50,0,-4,7,O_SPIRE,O_CACT},{50,0,6,7,O_SPIRE,O_ROCK},{50,10,-6,8,O_CACT,O_CACT},{50,-7,0,7,O_ROCK,O_SPIRE},{40,0,4,8,O_CACT,O_ROCK},{60,5,0,7,O_CACT,O_ROCK},{0}}},
 {"AURORA PASS",5,0,1,5,{{50,0,0,9,O_PINE,O_PINE},{60,9,4,9,O_PINE,O_CRYST},{60,-9,0,9,O_CRYST,O_PINE},{50,0,-5,10,O_PINE,O_PINE},{60,12,0,10,O_PINE,O_CRYST},{60,-12,0,10,O_CRYST,O_PINE},{50,0,5,9,O_PINE,O_PINE},{60,7,-5,9,O_CRYST,O_CRYST},{60,-5,0,9,O_PINE,O_PINE},{50,0,0,9,O_CRYST,O_CRYST},{50,11,5,10,O_PINE,O_CRYST},{50,-6,-5,10,O_CRYST,O_PINE},{60,0,6,9,O_PINE,O_PINE},{60,-11,-6,9,O_PINE,O_CRYST},{90,0,0,9,O_PINE,O_PINE},{0}}},
 {"LANTERN CAUSEWAY",6,0,1,5,{{50,0,0,11,O_LAMP,O_LAMP},{60,-8,0,11,O_LAMP,O_LAMP},{60,0,4,11,O_PYLON,O_PYLON},{60,8,-4,11,O_LAMP,O_LAMP},{50,0,0,12,O_TOWER,O_TOWER},{70,11,0,12,O_TOWER,O_LAMP},{70,-11,0,12,O_LAMP,O_TOWER},{50,0,4,11,O_PYLON,O_PYLON},{60,-6,-4,11,O_LAMP,O_LAMP},{50,0,0,12,O_TOWER,O_TOWER},{50,9,5,11,O_PYLON,O_LAMP},{60,-10,-5,12,O_TOWER,O_LAMP},{50,0,6,11,O_LAMP,O_PYLON},{60,10,-6,12,O_LAMP,O_TOWER},{90,0,0,11,O_LAMP,O_LAMP},{0}}},
+{"COPPER ORCHARDS",7,0,1,5,{{50,0,0,13,O_PINE,O_PINE},{50,8,4,13,O_PINE,O_HUT},{50,-9,0,13,O_PINE,O_PINE},{40,0,-4,13,O_TURB,O_PINE},{50,12,0,13,O_PINE,O_TOWER},{50,-12,5,13,O_PINE,O_PINE},{40,0,-5,13,O_HUT,O_PINE},{50,7,0,13,O_PINE,O_ROCK},{40,-5,0,13,O_PINE,O_PINE},{80,0,0,13,O_PINE,O_PINE},{0}}},
 };
 // side profile: points beyond the shoulder, (distance from shoulder, height), materials per strip (a/b alternate by band)
 typedef struct{float d,h;int a,b;}Pt;
 typedef struct{Pt l[5],r[5];}Prof;
-static Prof PF[13]={
+static Prof PF[14]={
 /*0 beach: hill left, sea right*/{{{3,0,G0,G1},{12,.6,LF,LF},{26,9,LF,LF},{60,15,LD,LD},{120,15,LD,LD}},{{4,-.6,G0,G1},{11,-2.2,G0,G0},{13,-2.4,WH,WH},{150,-2.4,WA,WA},{160,-2.4,WA,WA}}},
 /*1 beach town flats*/{{{8,0,G0,G1},{30,.5,LF,LF},{60,1,LF,LF},{90,1,LF,LF},{120,1,LF,LF}},{{8,0,G0,G1},{22,0,G0,G0},{40,-2,G0,G0},{100,-2.4,WA,WA},{160,-2.4,WA,WA}}},
 /*2 forest*/{{{5,0,G0,G1},{20,2,G0,G0},{45,9,LD,LD},{90,18,LD,LD},{130,18,LD,LD}},{{5,0,G0,G1},{20,1,G0,G0},{45,6,LD,LD},{90,12,LD,LD},{130,12,LD,LD}}},
@@ -57,6 +59,7 @@ static Prof PF[13]={
 /*10 ice cut*/{{{3,0,G0,G1},{5,6,WA,A1},{9,8,G0,G0},{60,16,G1,G1},{120,16,G1,G1}},{{4,0,G0,G1},{9,-4,A1,A1},{45,-4,WA,WA},{80,8,G1,G1},{130,14,G1,G1}}},
 /*11 causeway over water*/{{{.6,0,G0,G1},{.7,1,A0,A0},{1.1,1,A0,A0},{1.2,-6,G1,G1},{170,-6,WA,WA}},{{.6,0,G0,G1},{.7,1,A0,A0},{1.1,1,A0,A0},{1.2,-6,G1,G1},{170,-6,WA,WA}}},
 /*12 city*/{{{5,0,G0,G1},{12,0,G0,G0},{40,0,G0,G0},{70,0,G0,G0},{150,0,G0,G0}},{{5,0,G0,G1},{12,0,G0,G0},{40,0,G0,G0},{70,0,G0,G0},{150,0,G0,G0}}},
+/*13 orchard*/{{{5,0,G0,G1},{16,.6,G1,G0},{34,3,G0,G0},{70,7,LD,LD},{130,8,LD,LD}},{{5,0,G0,G1},{16,.3,G1,G0},{34,1.5,G0,G0},{70,4,G1,G1},{130,9,LD,LD}}},
 };
 typedef struct{V p;float h,hw,k,g;int sec;float lim;Pt l[5],r[5];}Node;
 #define MAXN 1400
@@ -106,7 +109,7 @@ static void obj(int t,const Node*n,int side,int idx){ // side -1 / +1
   case O_PALM:{PLACE(3.5f,-.3f) float b=s*-.9f;q4(L(-.22f,0,0),L(.22f,0,0),L(.15f+b,6.4f,0),L(-.15f+b,6.4f,0),TR);
     for(int i=0;i<7;i++){float a=6.2832f*i/7+.3f,c=cosf(a),d=sinf(a);V z=L(b,6.5f,0),m=L(b+1.5f*c,6.9f+.3f*fabsf(c),1.5f*d);
       V tip=L(b+3.f*c,5.4f,3.f*d);V o1=L(b+1.4f*c,6.2f,1.4f*d);int mt=i&1?LF:LD;quad(z,m,tip,o1,mt,mt,OB*1.01f);}break;}
-  case O_PINE:{float d=3.2f+((idx*7)%5)*1.3f;PLACE(d,0) box(-.25f,.25f,-1,1.5f,-.1f,.1f,TR,TR,TR);int sn=TH==5;
+  case O_PINE:{float d=3.2f+((idx*7)%5)*1.3f;PLACE(d,0) if(TH==7){for(int t2=0;t2<2;t2++){box(-.2f,.2f,-1,2.2f,-.1f,.1f,TR,TR,TR);O.y+=2;rock(2.1f,2.2f,t2?LF:A0,LD);O.y+=2;rock(1.6f,1.5f,t2?LF:A0,LF);O.y-=4;PLACE(d+6.5f,.3f)}break;} box(-.25f,.25f,-1,1.5f,-.1f,.1f,TR,TR,TR);int sn=TH==5;
     cone(2.3f,1.2f,5.5f,6,LF,LD);cone(1.8f,3.4f,7.3f,6,sn?WH:LF,sn?G1:LD);
     d+=6;PLACE(d,.8f)cone(2.6f,1,8,5,LF,LD);break;}
   case O_HOUSE:{float w=4+(idx%3);PLACE(w+1.5f+(side>0&&n->r[1].h<2&&n->r[3].h<-3?0:0),0) float h=4+((idx*5)%3)*1.7f;
@@ -179,15 +182,15 @@ static void bpoly(float a0,float y0,float a1,float y1,float a2,float y2,float ya
   // direct screen-space triangles behind everything
   float p[3][3]={{a0+yaw,CY-y0+dy,1e-6f},{a1+yaw,CY-y1+dy,1e-6f},{a2+yaw,CY-y2+dy,1e-6f}};tri2(p[0],p[1],p[2],m,m,1);}
 static void backdrop(float head,float hy){
-  for(int y=24;y<192;y++){float t=(y-26)/30.f;for(int x=0;x<256;x++){int c;
+  for(int y=24;y<192;y++){float t=(y-26)/(HORIZ-62.f);for(int x=0;x<256;x++){int c;
      static const int bay[4][4]={{0,8,2,10},{12,4,14,6},{3,11,1,9},{15,7,13,5}};
-     int lv=t<0?0:(int)(t*8);c=y>=56?SK1:lv*2>bay[y&3][x&3]?SK1:SK0; fb[y*W+x]=c;}}
+     int lv=t<0?0:(int)(t*8);c=y>=HORIZ-32?SK1:lv*2>bay[y&3][x&3]?SK1:SK0; fb[y*W+x]=c;}}
   for(int y=0;y<24;y++)memset(fb+y*W,SK0,W);
   int hor=(int)(CY+hy);int gm=(TH==0||TH==3||TH==6)?WA:TH==1?LD:TH==5?G1:G0;
   if(TH==0||TH==3||TH==6){}
   float P=512;float yaw=-fmodf(roundf(head*F/SNAP)*SNAP,P);
   for(int rep=-2;rep<=2;rep++){float o=yaw+rep*P+128;
-   if(TH==0||TH==3||TH==5||TH==4){ // sun / moon as polygon fan
+   if(TH==0||TH==3||TH==5||TH==4||TH==7){ // sun / moon as polygon fan
      float r=TH==5?9:15,cy=TH==3?16:TH==5?48:34;for(int i=0;i<12;i++){float a=.5236f*i,b=a+.5236f;if(CY-cy+hy>24+r)bpoly(60,cy,60+r*cosf(a),cy+r*sinf(a),60+r*cosf(b),cy+r*sinf(b),o,hy,TH==5?WH:TH==3?CURB:WH);}}
    int n=TH==6?16:8;
    for(int i=0;i<n;i++){unsigned h=hsh(i*31+TH*977+5);float x=i*P/n,w=P/n;float ht;
@@ -235,7 +238,7 @@ static void frame(int b,int t,FILE*tab){
     rec[28]=(signed char)roundf(car->k*4000);rec[29]=(signed char)roundf(car->g*1000);rec[30]=(unsigned char)roundf(car->hw*16);
     fwrite(rec,1,32,tab);}
 }
-int main(int c,char**v){int th=atoi(v[1]);rinit(256,192);build(th);
+int main(int c,char**v){int th=atoi(v[1]);rinit(256,192);CY=HORIZ;build(th);
   if(c>4){int b=atoi(v[3]),t=atoi(v[4]);frame(b,t,0);fwrite(fb,1,W*H,stdout);return 0;}
   if(c==3&&!strcmp(v[2],"info")){printf("%s %d %d\n",S->name,M,fork);return 0;}
   char n[256];sprintf(n,"%s.idx",v[2]);FILE*f=fopen(n,"wb");sprintf(n,"%s.tab",v[2]);FILE*t=fopen(n,"wb");

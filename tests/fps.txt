@@ -6,3 +6,4 @@ print loops
 run 600
 print loops
 print slowmax w1
+expectborder 0

@@ -37,3 +37,4 @@ run 90
 screenshot shots/t9.ppm
 expectpace 0
 spmin
+expectborder 0
